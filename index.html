@@ -468,6 +468,12 @@
   .entry-add{ margin-top:12px; }
   .entry-add svg{ width:18px; height:18px; }
 
+  #partsDlg{ max-width:340px; width:88vw; }
+  #partsList{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+  .part-btn{ flex-direction:column; align-items:flex-start; gap:2px; padding:11px 14px; margin:0 !important; text-align:left; }
+  .part-btn .pn{ font-size:16px; font-weight:600; }
+  .part-btn .ps{ font-size:13px; font-weight:400; color:var(--muted); }
+  .part-btn.done .pn::after{ content:' ✓'; color:var(--green); }
   ::-webkit-scrollbar{ display:none; }
 </style>
 </head>
@@ -702,7 +708,7 @@
         </button>
       </div>
     </div>
-    <div class="hint">Reimburse Excel: fills the expense claim template — project, date, 泰铢, taxi, allowance (km × 1.2 × 5), tolls, other bills and start–end mileage. Mileage Record (PDF): one page per day with odometer photos, a Google Maps route image and taxi bill photos. Export all: Mileage Record PDF + Reimburse Excel + the month’s tolls PDF with matching toll rows highlighted, in one .zip. Data is stored only on this device — back up regularly.</div>
+    <div class="hint">Reimburse Excel: fills the expense claim template — project, date, 泰铢, taxi, allowance (km × 1.2 × 5), tolls, other bills and start–end mileage. Mileage Record (PDF): one page per day with odometer photos, a Google Maps route image and taxi bill photos. Export all: Mileage Record PDF + Reimburse Excel + the month’s tolls PDF with matching toll rows highlighted, in one .zip. A Mileage Record over 8 MB is split into parts by day. Data is stored only on this device — back up regularly.</div>
   </div>
 
   </div>
@@ -758,6 +764,15 @@
       <button class="btn btn-ghost" id="pdCancel">Cancel</button>
       <button class="btn btn-primary" id="pdSave">Save</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="partsDlg">
+  <div class="dlg-body">
+    <h3 id="partsTitle">Split into files</h3>
+    <p id="partsBody"></p>
+    <div id="partsList"></div>
+    <button class="btn btn-primary" id="partsClose">Done</button>
   </div>
 </dialog>
 
@@ -3737,12 +3752,59 @@ document.getElementById('previewMapBtn').addEventListener('click', async ()=>{
 });
 document.getElementById('mapDlgClose').onclick = () => document.getElementById('mapDlg').close();
 
-// หน้าละ 1 วัน (A4): วันที่ → รูปไมล์ Start | End → แผนที่เส้นทาง
-async function buildMileagePdf(month, onProgress){
+// ระบบที่ต้องอัพโหลดรับไฟล์ไม่เกิน 8MB — ถ้า Mileage Record ใหญ่กว่านี้ แยกวันที่เหลือไปไฟล์ถัดไป (part 2, 3, …)
+// เผื่อไว้ให้ต่ำกว่า 8MB ทั้งแบบ 8,000,000 และ 8×1024×1024 ไบต์
+const PDF_PART_LIMIT = 7600000;
+// คืน [{bytes, from, to, days, oversize}] เรียงตามวัน — เดือนที่ไฟล์เล็กพอจะได้ไฟล์เดียวเหมือนเดิม
+async function buildMileagePdfParts(month, onProgress){
   const dates = dataDates().filter(d=>d.startsWith(month)).sort();
   await loadScriptOnce(PDFLIB_URL);
-  const { PDFDocument, StandardFonts, rgb } = PDFLib;
-  const doc = await PDFDocument.create();
+  const { PDFDocument } = PDFLib;
+  // 1) สร้างทีละวันเป็น PDF ของตัวเอง (แผนที่สร้างครั้งเดียวต่อวัน) จะได้รู้ว่าแต่ละวันใหญ่เท่าไหร่
+  const dayPdfs = [];
+  for(let di=0; di<dates.length; di++){
+    const tag = `(${di+1}/${dates.length})`;
+    if(onProgress) onProgress(tag);
+    const doc = await PDFDocument.create();
+    await drawMileageDay(doc, dates[di], t=>{ if(onProgress) onProgress(`${tag} ${t}`); });
+    dayPdfs.push({ date:dates[di], bytes: await doc.save() });
+  }
+  // 2) รวมวันต่อกันตามลำดับจนใกล้ขีดจำกัด แล้วตรวจขนาดไฟล์ที่รวมเสร็จจริง ถ้ายังเกินให้ย้ายวันท้ายไปไฟล์ถัดไป
+  const merge = async list=>{
+    if(list.length === 1) return list[0];
+    const out = await PDFDocument.create();
+    for(const b of list){
+      const src = await PDFDocument.load(b);
+      (await out.copyPages(src, src.getPageIndices())).forEach(pg=>out.addPage(pg));
+    }
+    return out.save();
+  };
+  const parts = [];
+  for(let i = 0; i < dayPdfs.length; ){
+    let j = i, est = 0;
+    while(j < dayPdfs.length && (j === i || est + dayPdfs[j].bytes.length <= PDF_PART_LIMIT)){ est += dayPdfs[j].bytes.length; j++; }
+    if(onProgress) onProgress(dayPdfs.length > j - i ? 'Splitting into files under 8 MB…' : 'Finishing…');
+    let bytes;
+    for(;;){
+      bytes = await merge(dayPdfs.slice(i, j).map(x=>x.bytes));
+      if(bytes.length <= PDF_PART_LIMIT || j - i === 1) break;
+      j--;
+    }
+    parts.push({ bytes, from:dayPdfs[i].date, to:dayPdfs[j-1].date, days:j - i, oversize: bytes.length > PDF_PART_LIMIT });
+    i = j;
+  }
+  return parts;
+}
+function mileagePartName(month, k, n){
+  const name = exportName('Mileage_record', month, 'pdf'); // Mileage_record_Nov_2026.pdf
+  return n > 1 ? name.replace(/\.pdf$/, `_part${k+1}.pdf`) : name;
+}
+function fmtMB(n){ return (n / 1e6).toLocaleString(undefined, {maximumFractionDigits:1}) + ' MB'; } // MB แบบ 1,000,000 ไบต์ (ตัวเลขไม่ต่ำกว่าที่ระบบปลายทางนับ)
+function fmtPartRange(p){ return p.from === p.to ? fmtDayMonth(p.from) : `${parseDate(p.from).getDate()}–${fmtDayMonth(p.to)}`; }
+
+// หน้าละ 1 วัน (A4): วันที่ → รูปไมล์ Start | End → แผนที่เส้นทาง → รูปบิล Taxi
+async function drawMileageDay(doc, d, onProgress){
+  const { StandardFonts, rgb } = PDFLib;
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const PW = 595.28, PH = 841.89, M = 48, CW = PW - M*2; // A4 (pt), ขอบ, ความกว้างเนื้อหา
   const embed = dataUrl => /^data:image\/png/i.test(dataUrl) ? doc.embedPng(b64ToUint8(dataUrl)) : doc.embedJpg(b64ToUint8(dataUrl));
@@ -3754,10 +3816,8 @@ async function buildMileagePdf(month, onProgress){
     return h;
   };
 
-  for(let di=0; di<dates.length; di++){
-    const d = dates[di];
+  {
     const r = db.days[d];
-    if(onProgress) onProgress(`(${di+1}/${dates.length})`);
     const page = doc.addPage([PW, PH]);
     let y = PH - M;
 
@@ -3777,11 +3837,7 @@ async function buildMileagePdf(month, onProgress){
     const pts = (r.points||[]).filter(p=>p!=null);
     if(pts.length){
       // ไม่ fallback เป็นแผนที่อื่น — ถ้า Google Maps ใช้งานไม่ได้ จะ throw error ออกไปทันทีและหยุดสร้างไฟล์
-      const mapResult = await buildRouteMapImage(
-        pts,
-        t=>{ if(onProgress) onProgress(`(${di+1}/${dates.length}) ${t}`); },
-        d
-      );
+      const mapResult = await buildRouteMapImage(pts, onProgress, d);
       if(mapResult && mapResult.dataUrl) y -= drawFit(page, await embed(mapResult.dataUrl), M, y, CW, y - M) + 16;
     }
 
@@ -3818,7 +3874,6 @@ async function buildMileagePdf(month, onProgress){
       }
     }
   }
-  return doc.save();
 }
 function downloadBlob(blob, filename){
   const a = document.createElement('a');
@@ -3834,8 +3889,10 @@ document.getElementById('exportPdfBtn').addEventListener('click', async ()=>{
   const originalText = btn.textContent;
   btn.disabled = true;
   try{
-    const bytes = await buildMileagePdf(month, t=>{ btn.textContent = `Creating file… ${t}`; });
-    downloadBlob(new Blob([bytes], { type:'application/pdf' }), exportName('Mileage_record', month, 'pdf'));
+    const parts = await buildMileagePdfParts(month, t=>{ btn.textContent = `Creating file… ${t}`; });
+    if(parts.length === 1 && !parts[0].oversize){
+      downloadBlob(new Blob([parts[0].bytes], { type:'application/pdf' }), mileagePartName(month, 0, 1));
+    }else showPdfParts(month, parts);
   }catch(err){
     console.error('PDF export error:', err);
     dlg('Export failed', 'Error while creating the Mileage Record PDF: ' + (err && err.message ? err.message : 'unknown error'));
@@ -3844,6 +3901,31 @@ document.getElementById('exportPdfBtn').addEventListener('click', async ()=>{
     btn.disabled = false;
   }
 });
+// ไฟล์ถูกแยกหลายไฟล์: ให้กดดาวน์โหลดทีละไฟล์ (iPhone มักบล็อกการดาวน์โหลดหลายไฟล์พร้อมกัน)
+function oversizeNote(parts){
+  const big = parts.filter(p=>p.oversize);
+  return big.length ? ` ${big.map(p=>`${fmtPartRange(p)} alone is ${fmtMB(p.bytes.length)}`).join('; ')} — a single day can’t be split, so ${big.length > 1 ? 'those files are' : 'that file is'} still over 8 MB.` : '';
+}
+function showPdfParts(month, parts){
+  const n = parts.length;
+  document.getElementById('partsTitle').textContent = n > 1 ? `Split into ${n} files` : 'File is over 8 MB';
+  document.getElementById('partsBody').textContent = (n > 1
+    ? `The Mileage Record for ${fmtMonthLabel(month)} is larger than 8 MB, so the remaining days continue in the next file. Tap each file to download it.`
+    : `The Mileage Record for ${fmtMonthLabel(month)} could not be kept under 8 MB.`) + oversizeNote(parts);
+  const list = document.getElementById('partsList');
+  list.innerHTML = parts.map((p, k)=>`<button class="btn btn-ghost part-btn" data-part="${k}">
+      <span class="pn">${n > 1 ? 'Part ' + (k+1) : 'Download'} · ${escHtml(fmtPartRange(p))}</span>
+      <span class="ps">${p.days} ${p.days > 1 ? 'days' : 'day'} · ${fmtMB(p.bytes.length)}</span>
+    </button>`).join('');
+  list.querySelectorAll('[data-part]').forEach(b=>b.onclick = ()=>{
+    const k = +b.dataset.part;
+    downloadBlob(new Blob([parts[k].bytes], { type:'application/pdf' }), mileagePartName(month, k, n));
+    b.classList.add('done');
+  });
+  document.getElementById('partsDlg').showModal();
+}
+document.getElementById('partsClose').onclick = ()=>closeDialogSmooth(document.getElementById('partsDlg'));
+
 // Export all: Mileage Record PDF + Reimburse Excel + tolls PDF (ไฮไลต์แล้ว) รวมเป็นไฟล์ .zip เดียว
 // อ่านไฟล์ที่สร้างเสร็จเป็นไบต์ทันที แล้วตรวจว่าข้างในเป็นไฟล์ชนิดที่ถูกต้อง (มี partName ที่ต้องมีในสารบัญของ zip)
 // กันกรณี Blob ในเบราว์เซอร์ (เช่น Safari บน iPhone) ได้ข้อมูลสลับกัน
@@ -3871,18 +3953,22 @@ document.getElementById('exportAllBtn').addEventListener('click', async ()=>{
   try{
     const zip = new JSZip();
     btn.textContent = 'Creating PDF…';
-    zip.file(exportName('Mileage_record', month, 'pdf'), await buildMileagePdf(month, t=>{ btn.textContent = `Creating PDF… ${t}`; }));
+    const parts = await buildMileagePdfParts(month, t=>{ btn.textContent = `Creating PDF… ${t}`; });
+    parts.forEach((p, k)=>zip.file(mileagePartName(month, k, parts.length), p.bytes));
     btn.textContent = 'Creating Excel…';
     zip.file(exportName('reimbursement', month, 'xlsx'),
       await buildChecked('Excel', 'xl/workbook.xml', async ()=>(await buildExpenseXlsx(month)).blob));
-    let note = '';
+    let note = parts.length > 1
+      ? ` The Mileage Record is over 8 MB, so it was split into ${parts.length} files (${parts.map((p, k)=>`part ${k+1}: ${fmtPartRange(p)}`).join(', ')}).`
+      : '';
+    note += oversizeNote(parts);
     if(tollMonthData(month)){
       btn.textContent = 'Highlighting tolls…';
       const pdf = await buildHighlightedTollsPdf(month);
       if(pdf) zip.file(`tolls-${month}.pdf`, pdf);
-      else note = ' The tolls PDF for this month could not be found on this device — please upload it again.';
+      else note += ' The tolls PDF for this month could not be found on this device — please upload it again.';
     }else{
-      note = ` No tolls PDF uploaded for ${fmtMonthLabel(month)}, so the zip has the Mileage Record PDF and Reimburse Excel only.`;
+      note += ` No tolls PDF uploaded for ${fmtMonthLabel(month)}, so the zip has the Mileage Record PDF and Reimburse Excel only.`;
     }
     btn.textContent = 'Zipping…';
     const bytes = await zip.generateAsync({ type:'uint8array', compression:'DEFLATE' });
