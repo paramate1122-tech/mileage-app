@@ -3000,7 +3000,9 @@ document.getElementById('tollsFile').addEventListener('change', async e=>{
     dlg('Upload failed', 'Could not read this PDF: ' + (err && err.message ? err.message : err));
   }
 });
-// ไฮไลต์สีเหลืองที่แถว "ผ่านทาง" ของวันที่มีบันทึก (ไม่แตะเนื้อหาอื่นในไฟล์)
+// ไฮไลต์แถว "ผ่านทาง" ของวันที่มีบันทึก (ไม่แตะเนื้อหาอื่นในไฟล์)
+// ต้องอ่านออกตอนพิมพ์ขาวดำด้วย: สีเหลืองเข้มอมส้ม (เป็นสีเทา ~74% เมื่อพิมพ์ขาวดำ) + เส้นขอบสีเข้มบางๆ
+// ใช้ Multiply ทึบเต็ม ตัวหนังสือสีดำในแถวจึงยังดำชัดเหมือนเดิม
 async function buildHighlightedTollsPdf(month){
   const bytes = await getTollFile(month);
   if(!bytes) return null;
@@ -3012,7 +3014,8 @@ async function buildHighlightedTollsPdf(month){
     const pg = pages[e.page]; if(!pg) continue;
     const w = pg.getWidth();
     pg.drawRectangle({ x:34, y:e.y - e.fs*0.55, width:w - 68, height:e.fs*1.75,
-      color:rgb(1, 0.9, 0.1), opacity:0.45, blendMode:BlendMode.Multiply });
+      color:rgb(1, 0.76, 0), opacity:1, blendMode:BlendMode.Multiply,
+      borderColor:rgb(0.2, 0.2, 0.2), borderWidth:0.8, borderOpacity:1 });
   }
   return new Blob([await doc.save()], { type:'application/pdf' });
 }
