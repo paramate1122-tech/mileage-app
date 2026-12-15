@@ -4091,9 +4091,10 @@ async function drawMileageDay(doc, d, onProgress){
     const gap = 14, boxW = (CW - gap) / 2, boxH = boxW * 0.75;
     let photoH = 0, px = M;
     // ใส่เฉพาะระยะทางที่ติ๊กไว้: ติ๊ก Odometer = รูปไมล์เท่านั้น, ติ๊ก Map = รูปแผนที่เท่านั้น, ไม่ติ๊ก = ไม่ใส่ทั้งคู่
-    // วันเก่าที่บันทึกก่อนมีตัวเลือกนี้ (ไม่มี distSrc) ใส่ทั้งรูปไมล์และแผนที่เหมือนเดิม
-    const legacy = r.distSrc == null, src = distSrc(r);
-    const withOdo = legacy || src === 'odo', withMap = legacy || src === 'map';
+    // วันเก่าที่บันทึกก่อนมีตัวเลือกนี้ (ไม่มี distSrc) นับเป็น Odometer — ยกเว้นวันเก่าที่ไม่มีเลขไมล์/รูปไมล์เลย มีแต่จุดแวะ ยังใส่แผนที่เหมือนเดิม
+    const src = distSrc(r);
+    const withOdo = src === 'odo';
+    const withMap = src === 'map' || (r.distSrc == null && !hasOdoReadings(r));
     for(const ref of withOdo ? [r.startPhoto, r.endPhoto] : []){
       const data = await getPhotoData(ref).catch(()=>null);
       if(!data) continue;
