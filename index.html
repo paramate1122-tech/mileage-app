@@ -450,7 +450,6 @@
   .seg .src-chk.on{ background:var(--accent); border-color:var(--accent); }
   .seg .src-chk.on svg{ opacity:1; transform:none; }
   .stat-row .value.off{ color:var(--muted); font-weight:500; }
-  .stat-row .value .raw{ color:var(--muted); font-weight:400; font-size:14px; }
   .add-stop{ margin-top:10px; width:100%; }
   .add-stop svg{ width:18px; height:18px; }
   /* History: dropdown ค่าทางด่วนของแต่ละวัน */
@@ -1492,8 +1491,7 @@ function updateMapStats(){
     const failed = _mapFail && _mapFail.rec === rec && _mapFail.key === routeKey(pts);
     el.textContent = failed ? 'Could not calculate' : 'Calculating…';
   }else{
-    const raw = mapKmRaw(rec);
-    el.innerHTML = `${km.toLocaleString()} km` + (raw !== km ? ` <span class="raw">(${raw.toLocaleString(undefined,{maximumFractionDigits:1})})</span>` : '');
+    el.textContent = `${km.toLocaleString()} km`; // ปัดขึ้นแล้ว ไม่แสดงทศนิยม
   }
   el.classList.toggle('off', pts.length < 2 || km == null);
   setAllowance('mapCost', 'mapCostLabel', km, distSrc(rec) === 'map');
@@ -3350,10 +3348,9 @@ async function buildExpenseXlsx(month){
     const [y, m, dd] = d.split('-').map(Number);
     const dist = dayDistance(rec);
     const amount = dist == null ? '' : Math.round(dist * 1.2 * 5 * 100) / 100;
-    // ติ๊ก Odometer (รวมข้อมูลเก่าทั้งหมด) = mileage เริ่ม-จบ เหมือนเดิม · ติ๊ก Map = route xx km (ปัดขึ้นแล้ว) · ไม่ติ๊ก = ว่าง
+    // ติ๊ก Odometer (รวมข้อมูลเก่าทั้งหมด) = mileage เริ่ม-จบ เหมือนเดิม · ติ๊ก Map หรือไม่ติ๊ก = ไม่ใส่ระยะทางในหมายเหตุ
     const src = distSrc(rec);
-    const odo = src === 'odo' ? ((rec.startKm != null || rec.endKm != null) ? `mileage ${rec.startKm ?? ''}-${rec.endKm ?? ''}` : '')
-      : src === 'map' && dist != null ? `route ${dist} km` : '';
+    const odo = src === 'odo' && (rec.startKm != null || rec.endKm != null) ? `mileage ${rec.startKm ?? ''}-${rec.endKm ?? ''}` : '';
     let r = rows[idx];
     r = setCellXml(r, 'B'+rn, pj.number || '');
     r = setCellXml(r, 'C'+rn, pj.name || '');
