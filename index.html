@@ -748,7 +748,7 @@
         </button>
       </div>
     </div>
-    <div class="hint">Reimburse Excel: fills the expense claim template — project, date, 泰铢, taxi, allowance (km × 1.2 × 5, using the distance ticked on Home: Odometer, or Map rounded up to whole km), tolls, other bills and start–end mileage. Mileage Record (PDF): one page per day with odometer photos, a Google Maps route image and taxi bill photos. Export all: Mileage Record PDF + Reimburse Excel + the month’s tolls PDF with matching toll rows highlighted, in one .zip. A Mileage Record over 8 MB is split into parts by day. Data is stored only on this device — back up regularly.</div>
+    <div class="hint">Reimburse Excel: fills the expense claim template — project, date, 泰铢, taxi, allowance (km × 1.2 × 5, using the distance ticked on Home: Odometer, or Map rounded up to whole km), tolls, other bills and start–end mileage. Mileage Record (PDF): one page per day with the odometer photos or the Google Maps route image (whichever distance is ticked for that day) and taxi bill photos. Export all: Mileage Record PDF + Reimburse Excel + the month’s tolls PDF with matching toll rows highlighted, in one .zip. A Mileage Record over 8 MB is split into parts by day. Data is stored only on this device — back up regularly.</div>
   </div>
 
   </div>
@@ -4090,7 +4090,11 @@ async function drawMileageDay(doc, d, onProgress){
 
     const gap = 14, boxW = (CW - gap) / 2, boxH = boxW * 0.75;
     let photoH = 0, px = M;
-    for(const ref of [r.startPhoto, r.endPhoto]){
+    // ใส่เฉพาะระยะทางที่ติ๊กไว้: ติ๊ก Odometer = รูปไมล์เท่านั้น, ติ๊ก Map = รูปแผนที่เท่านั้น, ไม่ติ๊ก = ไม่ใส่ทั้งคู่
+    // วันเก่าที่บันทึกก่อนมีตัวเลือกนี้ (ไม่มี distSrc) ใส่ทั้งรูปไมล์และแผนที่เหมือนเดิม
+    const legacy = r.distSrc == null, src = distSrc(r);
+    const withOdo = legacy || src === 'odo', withMap = legacy || src === 'map';
+    for(const ref of withOdo ? [r.startPhoto, r.endPhoto] : []){
       const data = await getPhotoData(ref).catch(()=>null);
       if(!data) continue;
       try{ photoH = Math.max(photoH, drawFit(page, await embed(data), px, y, boxW, boxH)); px += boxW + gap; }
@@ -4098,7 +4102,7 @@ async function drawMileageDay(doc, d, onProgress){
     }
     if(photoH) y -= photoH + 16;
 
-    const pts = (r.points||[]).filter(p=>p!=null);
+    const pts = withMap ? (r.points||[]).filter(p=>p!=null) : [];
     if(pts.length){
       // ไม่ fallback เป็นแผนที่อื่น — ถ้า Google Maps ใช้งานไม่ได้ จะ throw error ออกไปทันทีและหยุดสร้างไฟล์
       const mapResult = await buildRouteMapImage(pts, onProgress, d, distSrc(r) === 'map' ? { roundKm: mapKmRounded(r) ?? true } : null);
