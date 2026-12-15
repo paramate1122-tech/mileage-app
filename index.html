@@ -434,12 +434,41 @@
 
   /* Odometer | Taxi — สวิตช์เลือกกลุ่มการเดินทาง (แบบ segmented control ของ iOS) */
   .seg{ position:relative; display:flex; padding:2px; margin:0 0 14px; border-radius:9px; background:var(--fill); }
-  .seg-pill{ position:absolute; top:2px; bottom:2px; left:2px; width:calc((100% - 4px) / 2); border-radius:7px;
+  .seg-pill{ position:absolute; top:2px; bottom:2px; left:2px; width:calc((100% - 4px) / 3); border-radius:7px;
     background:var(--panel); box-shadow:0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04);
     transition:transform .35s cubic-bezier(.3,1.2,.45,1); }
   :root[data-theme="dark"] .seg-pill{ background:#636366; }
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .seg-pill{ background:#636366; } }
   .seg[data-i="1"] .seg-pill{ transform:translateX(100%); }
+  .seg[data-i="2"] .seg-pill{ transform:translateX(200%); }
+  /* วงกลมหน้าชื่อเมนู Map / Odometer = ใช้ระยะทางนี้คิดเงิน (ติ๊กได้ทีละอัน หรือไม่ติ๊กเลยก็ได้ เช่น วันที่ใช้แต่ Taxi) */
+  .seg .src-chk{ position:relative; width:18px; height:18px; border-radius:50%; border:1.6px solid #aeaeb2; background:var(--panel);
+    display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; transition:background-color .2s ease, border-color .2s ease; }
+  .seg .src-chk{ margin-right:2px; }
+  .seg .src-chk::before{ content:''; position:absolute; inset:-10px -3px -10px -12px; } /* พื้นที่แตะใหญ่ขึ้น (ไม่ล้ำไปทับชื่อเมนู) */
+  .seg .src-chk svg{ width:11px; height:11px; opacity:0; transform:scale(.5); transition:opacity .15s ease, transform .25s cubic-bezier(.3,1.4,.5,1); }
+  .seg .src-chk.on{ background:var(--accent); border-color:var(--accent); }
+  .seg .src-chk.on svg{ opacity:1; transform:none; }
+  .stat-row .value.off{ color:var(--muted); font-weight:500; }
+  .stat-row .value .raw{ color:var(--muted); font-weight:400; font-size:14px; }
+  .add-stop{ margin-top:10px; width:100%; }
+  .add-stop svg{ width:18px; height:18px; }
+  /* History: dropdown ค่าทางด่วนของแต่ละวัน */
+  .toll-chip{ display:inline-flex; align-items:center; gap:3px; margin-top:6px; padding:3px 8px 3px 10px; border:none; border-radius:12px;
+    background:var(--fill); color:var(--accent); font-family:var(--sans); font-size:13px; font-weight:600; cursor:pointer; }
+  .toll-chip svg{ width:14px; height:14px; transition:transform .2s ease; }
+  .toll-chip.open svg{ transform:rotate(180deg); }
+  .history-item.toll-open{ border-bottom:none; padding-bottom:4px; }
+  .toll-list{ margin:2px 0 8px; background:var(--panel-2); border-radius:10px; padding:2px 12px; }
+  .toll-list.anim{ animation:ddIn .2s ease-out; }
+  .toll-row{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:0.5px solid var(--line); font-size:15px; font-variant-numeric:tabular-nums; }
+  .toll-row:last-child{ border-bottom:none; }
+  .toll-row .tm{ color:var(--muted); width:46px; }
+  .toll-row .amt{ flex:1; }
+  .toll-row.off .tm, .toll-row.off .amt{ text-decoration:line-through; color:var(--muted); }
+  .toll-x{ width:26px; height:26px; padding:0; border:none; border-radius:50%; background:#c7c7cc; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .toll-x svg{ width:10px; height:10px; }
+  .toll-undo{ border:none; background:none; color:var(--accent); font-family:var(--sans); font-size:14px; font-weight:500; padding:4px 0; cursor:pointer; }
   .seg button{ position:relative; z-index:1; flex:1; border:none; background:none; padding:8px 0; color:var(--text);
     font-size:14px; font-weight:500; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
   .seg button.active{ font-weight:600; }
@@ -552,11 +581,35 @@
     <div class="hint" style="margin-top:0;">Search a project number from your Project list. Name, manager and nickname fill in automatically.</div>
   </div>
 
-  <!-- เลือกกลุ่มการเดินทาง: Odometer (+ Route) หรือ Taxi — ข้อมูลทั้งสองกลุ่มเก็บแยกกัน ใส่พร้อมกันหรืออย่างใดอย่างหนึ่งก็ได้ -->
-  <div class="seg" id="travelSeg" data-i="0" role="tablist" aria-label="Travel type">
+  <!-- เลือกกลุ่มการเดินทาง: Map / Odometer / Taxi — ข้อมูลทุกกลุ่มเก็บแยกกัน ใส่พร้อมกันหรืออย่างใดอย่างหนึ่งก็ได้
+       วงกลมหน้าชื่อ Map / Odometer = ใช้ระยะทางนั้นคิดเงิน (ติ๊กได้ทีละอัน หรือไม่ติ๊กเลยถ้าใช้แต่ Taxi) -->
+  <div class="seg" id="travelSeg" data-i="1" role="tablist" aria-label="Travel type">
     <span class="seg-pill"></span>
-    <button type="button" class="active" data-travel="odo" role="tab" aria-selected="true">Odometer <span class="has" id="segOdoHas"></span></button>
+    <button type="button" data-travel="map" role="tab" aria-selected="false"><span class="src-chk" data-src="map" role="checkbox" aria-checked="false" aria-label="Use map distance"><svg viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.3l2.6 2.6L11 4.4"/></svg></span>Map <span class="has" id="segMapHas"></span></button>
+    <button type="button" class="active" data-travel="odo" role="tab" aria-selected="true"><span class="src-chk" data-src="odo" role="checkbox" aria-checked="false" aria-label="Use odometer distance"><svg viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.3l2.6 2.6L11 4.4"/></svg></span>Odometer <span class="has" id="segOdoHas"></span></button>
     <button type="button" data-travel="taxi" role="tab" aria-selected="false">Taxi <span class="has" id="segTaxiHas"></span></button>
+  </div>
+
+  <!-- ROUTE (MAP) CARD -->
+  <div id="groupMap" style="display:none;">
+  <div class="card">
+    <h2>Route (Map)</h2>
+    <div class="point-slots" id="pointSlots"></div>
+    <button type="button" class="btn btn-ghost btn-sm add-stop" id="addStopBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Add stop
+    </button>
+    <div class="gps-live" id="gpsLive"></div>
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn btn-ghost btn-sm" id="viewRouteBtn" style="flex:1;">Open in Maps</button>
+      <button class="btn btn-ghost btn-sm" id="previewMapBtn" style="flex:1;">Preview map</button>
+      <button class="btn btn-ghost btn-sm" id="clearPointsBtn">Clear</button>
+    </div>
+    <div class="divider"></div>
+    <div class="stat-row"><span class="label">Map distance</span><span class="value" id="mapDist">—</span></div>
+    <div class="stat-row"><span class="label" id="mapCostLabel">Allowance (km × 1.2 × 5)</span><span class="value teal" id="mapCost">—</span></div>
+    <div class="hint">Tap the location arrow to save where you are now, or search for a place and pick it from the list. Tap a saved name to rename it. Tick the circle next to <b>Map</b> to claim this distance (rounded up to whole km).</div>
+  </div>
   </div>
 
   <div id="groupOdo">
@@ -610,20 +663,8 @@
     </div>
     <div class="divider"></div>
     <div class="stat-row"><span class="label">Distance</span><span class="value amber" id="distToday">—</span></div>
-    <div class="stat-row"><span class="label">Allowance (km × 1.2 × 5)</span><span class="value teal" id="costToday">—</span></div>
-  </div>
-
-  <!-- ROUTE CARD -->
-  <div class="card">
-    <h2>Route (up to 5 stops)</h2>
-    <div class="point-slots" id="pointSlots"></div>
-    <div class="gps-live" id="gpsLive"></div>
-    <div class="btn-row" style="margin-top:10px;">
-      <button class="btn btn-ghost btn-sm" id="viewRouteBtn" style="flex:1;">Open in Maps</button>
-      <button class="btn btn-ghost btn-sm" id="previewMapBtn" style="flex:1;">Preview map</button>
-      <button class="btn btn-ghost btn-sm" id="clearPointsBtn">Clear</button>
-    </div>
-    <div class="hint">Tap the location arrow to save where you are now, or search for a place and pick it from the list. Tap a saved name to rename it.</div>
+    <div class="stat-row"><span class="label" id="costTodayLabel">Allowance (km × 1.2 × 5)</span><span class="value teal" id="costToday">—</span></div>
+    <div class="hint">Tick the circle next to <b>Odometer</b> to claim this distance.</div>
   </div>
   </div>
 
@@ -689,7 +730,7 @@
     <div id="historyList"></div>
     <div class="tolls-box" id="tollsBox"></div>
     <input type="file" accept="application/pdf,.pdf" id="tollsFile" style="display:none">
-    <div class="hint">Pick a month to see its entries. Tap a day to view or edit it. Use “Add a past day” to fill in a day you missed.</div>
+    <div class="hint">Pick a month to see its entries. Tap a day to view or edit it. Use “Add a past day” to fill in a day you missed. Tap “Tolls ฿…” on a day to see its tolls; tap ⓧ to leave a toll out (it is not counted or highlighted).</div>
   </div>
 
   <!-- EXPORT -->
@@ -708,7 +749,7 @@
         </button>
       </div>
     </div>
-    <div class="hint">Reimburse Excel: fills the expense claim template — project, date, 泰铢, taxi, allowance (km × 1.2 × 5), tolls, other bills and start–end mileage. Mileage Record (PDF): one page per day with odometer photos, a Google Maps route image and taxi bill photos. Export all: Mileage Record PDF + Reimburse Excel + the month’s tolls PDF with matching toll rows highlighted, in one .zip. A Mileage Record over 8 MB is split into parts by day. Data is stored only on this device — back up regularly.</div>
+    <div class="hint">Reimburse Excel: fills the expense claim template — project, date, 泰铢, taxi, allowance (km × 1.2 × 5, using the distance ticked on Home: Odometer, or Map rounded up to whole km), tolls, other bills and start–end mileage. Mileage Record (PDF): one page per day with odometer photos, a Google Maps route image and taxi bill photos. Export all: Mileage Record PDF + Reimburse Excel + the month’s tolls PDF with matching toll rows highlighted, in one .zip. A Mileage Record over 8 MB is split into parts by day. Data is stored only on this device — back up regularly.</div>
   </div>
 
   </div>
@@ -1002,7 +1043,7 @@ async function initPhotoStore(){
     if(ok) await cleanupOrphanPhotos();
   }catch(e){ console.error('photo store init failed', e); }
 }
-function emptyRec(){ return {startKm:null,endKm:null,startPhoto:null,endPhoto:null,points:[]}; }
+function emptyRec(){ return {startKm:null,endKm:null,startPhoto:null,endPhoto:null,points:[],distSrc:defaultDistSrc()}; }
 function curRec(){
   if(editingPast) return dayRec(currentDate);
   if(!db.draft) db.draft = emptyRec();
@@ -1010,7 +1051,7 @@ function curRec(){
   return db.draft;
 }
 function dayRec(dateStr){
-  if(!db.days[dateStr]) db.days[dateStr] = {startKm:null,endKm:null,startPhoto:null,endPhoto:null,points:[]};
+  if(!db.days[dateStr]) db.days[dateStr] = emptyRec();
   return db.days[dateStr];
 }
 function fmtDateTH(dateStr){
@@ -1052,6 +1093,64 @@ function hasData(r){
 // ข้อมูลกลุ่ม Odometer + Route
 function hasOdoData(r){
   return !!r && (r.startKm != null || r.endKm != null || !!r.startPhoto || !!r.endPhoto || (r.points||[]).some(p=>p!=null));
+}
+// เฉพาะเลขไมล์/รูปไมล์ (ไม่รวมจุดแวะ)
+function hasOdoReadings(r){
+  return !!r && (r.startKm != null || r.endKm != null || !!r.startPhoto || !!r.endPhoto);
+}
+// ---------- ระยะทางที่ใช้คิดเงิน: Map | Odometer | ไม่ใช้ (เช่น วันที่ใช้แต่ Taxi) ----------
+// rec.distSrc = 'map' | 'odo' | 'none' — ข้อมูลเก่าที่ไม่มีค่านี้ = 'odo' (คิดเหมือนเดิมทุกอย่าง)
+// rec.mapM = ระยะทางจาก Google Directions (เมตร) ของจุดแวะชุด rec.mapKey — จุดแวะเปลี่ยน = ต้องคำนวณใหม่
+// ระยะจาก Map ปัดขึ้นเป็นกิโลเมตรเต็มเสมอ (70.4 → 71) ทั้งใน Excel และในรูปแผนที่
+const MAX_STOPS = 25, MIN_STOP_SLOTS = 5; // Google Directions รับจุดแวะกลางทางได้ไม่เกิน 23 จุด (+ ต้นทาง/ปลายทาง)
+function distSrc(r){ const v = r && r.distSrc; return v === 'map' || v === 'none' ? v : 'odo'; }
+function defaultDistSrc(){ const v = db.distSrcDefault; return v === 'map' || v === 'none' ? v : 'odo'; }
+function routePts(r){ return ((r && r.points) || []).filter(p=>p!=null); }
+function routeKey(pts){ return pts.map(p=>Number(p.lat).toFixed(6) + ',' + Number(p.lng).toFixed(6)).join('|'); }
+function mapKmRaw(r){
+  const pts = routePts(r);
+  if(pts.length < 2 || r.mapM == null || r.mapKey !== routeKey(pts)) return null;
+  return r.mapM / 1000;
+}
+function mapKmRounded(r){ const k = mapKmRaw(r); return k == null ? null : Math.ceil(r.mapM / 1000); }
+function odoDistance(r){
+  return (r.startKm!=null && r.endKm!=null && r.endKm>=r.startKm) ? r.endKm-r.startKm : null;
+}
+// ระยะทางที่ใช้คิดเงินของวันนั้นตามที่ติ๊กไว้
+function dayDistance(r){
+  const src = distSrc(r);
+  return src === 'odo' ? odoDistance(r) : src === 'map' ? mapKmRounded(r) : null;
+}
+// คำนวณระยะทางจาก Map ของวันนั้น (ถ้ายังไม่มีหรือจุดแวะเปลี่ยน) — คืนเมตร หรือ null ถ้ามีจุดไม่ถึง 2 จุด
+const _mapJobs = new Map();
+async function ensureMapDistance(rec){
+  const pts = routePts(rec);
+  if(pts.length < 2) return null;
+  const key = routeKey(pts);
+  if(rec.mapM != null && rec.mapKey === key) return rec.mapM;
+  const running = _mapJobs.get(rec);
+  if(running && running.key === key) return running.p;
+  const p = (async ()=>{
+    const route = await fetchGoogleDirections(pts);
+    if(!route) throw new Error('Maps is not available');
+    if(routeKey(routePts(rec)) !== key) return null; // จุดแวะเปลี่ยนระหว่างรอ — รอบใหม่จะคำนวณให้
+    rec.mapM = route.distanceM; rec.mapKey = key;
+    saveDB();
+    return rec.mapM;
+  })();
+  _mapJobs.set(rec, { key, p });
+  try{ return await p; }
+  finally{ if(_mapJobs.get(rec) && _mapJobs.get(rec).p === p) _mapJobs.delete(rec); }
+}
+// ก่อน export: วันที่ติ๊ก Map ต้องมีระยะทางล่าสุด — คำนวณไม่ได้ให้หยุดและแจ้ง (ไม่ export ตัวเลขผิด)
+async function ensureMapDistances(month, onProgress){
+  for(const d of dataDates().filter(x=>x.startsWith(month)).sort()){
+    const r = db.days[d];
+    if(distSrc(r) !== 'map' || routePts(r).length < 2 || mapKmRaw(r) != null) continue;
+    if(onProgress) onProgress(`Map distance ${fmtDayMonth(d)}…`);
+    try{ await ensureMapDistance(r); }
+    catch(e){ throw new Error(`Could not get the map distance for ${fmtDateLong(d)} (${e && e.message ? e.message : e}). Check your internet connection and try again.`); }
+  }
 }
 // ---------- Taxi / Other bills ----------
 // rec.taxi  = [{cost, photo}]   — cost ไปคอลัมน์ O (滴滴出租), รูปบิลไปหน้าของวันนั้นใน Mileage Record
@@ -1340,9 +1439,14 @@ function loadDayIntoForm(){
   renderPointSlots();
   renderTaxiList();
   renderBillList();
-  // เปิดวันที่มีข้อมูลแค่กลุ่มเดียว -> แสดงกลุ่มนั้นเลย; มีทั้งคู่หรือยังไม่มีอะไร -> คงตัวเลือกเดิม
-  const o = hasOdoData(rec), t = hasTaxi(rec);
-  setTravelView(t && !o ? 'taxi' : o && !t ? 'odo' : travelView);
+  // เปิดแท็บที่ติ๊กใช้ระยะทางไว้ (ถ้ามีข้อมูล) — ไม่อย่างนั้นแท็บเดียวที่มีข้อมูล — ยังไม่มีอะไรเลย = แท็บที่ติ๊กไว้
+  const has = { map: routePts(rec).length > 0, odo: hasOdoReadings(rec), taxi: hasTaxi(rec) };
+  const src = distSrc(rec), filled = Object.keys(has).filter(k=>has[k]);
+  let view = travelView;
+  if(src !== 'none' && has[src]) view = src;
+  else if(filled.length === 1) view = filled[0];
+  else if(!filled.length && src !== 'none') view = src;
+  setTravelView(view);
   refreshDateSelect();
 }
 const _previewToken = { start:0, end:0 };
@@ -1362,18 +1466,54 @@ function setPhotoPreview(which, ref){
   if(isInlinePhoto(ref)){ show(ref); return; }
   getPhotoData(ref).then(show).catch(()=>show(null));
 }
+// ตัวเลข Allowance ของการ์ดที่ไม่ได้ติ๊กใช้ จะเป็นสีเทาและเขียนว่า (not used)
+function setAllowance(valueId, labelId, km, used){
+  const v = document.getElementById(valueId), l = document.getElementById(labelId);
+  v.textContent = km == null ? '—' : (km * 1.2 * 5).toLocaleString(undefined,{maximumFractionDigits:2}) + ' THB';
+  v.classList.toggle('off', km != null && !used);
+  l.textContent = km != null && !used ? 'Allowance (not used)' : 'Allowance (km × 1.2 × 5)';
+}
 function updateStats(){
   const rec = curRec();
   const s = parseFloat(rec.startKm), e = parseFloat(rec.endKm);
-  if(!isNaN(s) && !isNaN(e) && e >= s){
-    const dist = e - s;
-    const cost = dist * 1.2 * 5;
-    document.getElementById('distToday').textContent = dist.toLocaleString(undefined,{maximumFractionDigits:1}) + ' km';
-    document.getElementById('costToday').textContent = cost.toLocaleString(undefined,{maximumFractionDigits:2}) + ' THB';
-  } else {
-    document.getElementById('distToday').textContent = '—';
-    document.getElementById('costToday').textContent = '—';
+  const dist = !isNaN(s) && !isNaN(e) && e >= s ? e - s : null;
+  document.getElementById('distToday').textContent = dist == null ? '—' : dist.toLocaleString(undefined,{maximumFractionDigits:1}) + ' km';
+  setAllowance('costToday', 'costTodayLabel', dist, distSrc(rec) === 'odo');
+  updateMapStats();
+}
+let _mapFail = null; // {rec, key, at, msg} — คำนวณไม่สำเร็จล่าสุด (ไม่ลองซ้ำถี่ๆ ตอนออฟไลน์)
+function updateMapStats(){
+  const rec = curRec();
+  const pts = routePts(rec);
+  const el = document.getElementById('mapDist');
+  const km = mapKmRounded(rec);
+  if(pts.length < 2) el.textContent = pts.length ? 'Add another stop' : '—';
+  else if(km == null){
+    const failed = _mapFail && _mapFail.rec === rec && _mapFail.key === routeKey(pts);
+    el.textContent = failed ? 'Could not calculate' : 'Calculating…';
+  }else{
+    const raw = mapKmRaw(rec);
+    el.innerHTML = `${km.toLocaleString()} km` + (raw !== km ? ` <span class="raw">(${raw.toLocaleString(undefined,{maximumFractionDigits:1})})</span>` : '');
   }
+  el.classList.toggle('off', pts.length < 2 || km == null);
+  setAllowance('mapCost', 'mapCostLabel', km, distSrc(rec) === 'map');
+}
+// คำนวณระยะทางจาก Map ของวันที่เปิดอยู่ แล้วอัปเดตการ์ด (ทำเบื้องหลัง)
+function refreshMapDistance(){
+  const rec = curRec();
+  const pts = routePts(rec);
+  if(pts.length < 2 || mapKmRaw(rec) != null){ updateMapStats(); return; }
+  const key = routeKey(pts);
+  if(_mapFail && _mapFail.rec === rec && _mapFail.key === key && Date.now() - _mapFail.at < 20000){ updateMapStats(); return; }
+  updateMapStats();
+  ensureMapDistance(rec).then(()=>{
+    if(_mapFail && _mapFail.rec === rec) _mapFail = null;
+    if(rec === curRec()) updateStats();
+  }).catch(e=>{
+    console.warn('map distance failed', e);
+    _mapFail = { rec, key, at:Date.now(), msg: e && e.message };
+    if(rec === curRec()) updateMapStats();
+  });
 }
 function pointSlots(){
   const rec = curRec();
@@ -1390,7 +1530,8 @@ let slotSearchOpen = null; // index ของจุดที่บันทึ�
 function renderPointSlots(){
   const pts = pointSlots();
   const wrap = document.getElementById('pointSlots');
-  wrap.innerHTML = Array.from({length:5}).map((_,i)=>{
+  const shown = Math.min(MAX_STOPS, Math.max(MIN_STOP_SLOTS, pts.length));
+  wrap.innerHTML = Array.from({length:shown}).map((_,i)=>{
     const p = pts[i];
     const filled = p != null;
     const showSearch = !filled || slotSearchOpen === i;
@@ -1421,7 +1562,10 @@ function renderPointSlots(){
     if(inp) inp.focus();
   });
   wrap.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{
-    pointSlots()[parseInt(b.dataset.clear)] = null;
+    const list = pointSlots();
+    list[parseInt(b.dataset.clear)] = null;
+    // ช่องที่เพิ่มเกิน 5 ช่องแล้วว่างอยู่ท้ายสุด -> เอาออก
+    while(list.length > MIN_STOP_SLOTS && list[list.length-1] == null) list.pop();
     slotSearchOpen = null;
     saveDB(); renderPointSlots();
   });
@@ -1437,7 +1581,21 @@ function renderPointSlots(){
   syncTravelDots();
   document.getElementById('viewRouteBtn').disabled = filledCount < 1;
   document.getElementById('previewMapBtn').disabled = filledCount < 1;
+  document.getElementById('addStopBtn').disabled = shown >= MAX_STOPS;
+  refreshMapDistance();
 }
+// ปุ่ม + Add stop: เพิ่มช่องจุดแวะอีก 1 ช่อง (ค่าเริ่มต้น 5 ช่อง)
+document.getElementById('addStopBtn').addEventListener('click', ()=>{
+  const list = pointSlots();
+  const shown = Math.max(MIN_STOP_SLOTS, list.length);
+  if(shown >= MAX_STOPS) return;
+  while(list.length < shown) list.push(null);
+  list.push(null);
+  slotSearchOpen = null;
+  saveDB(); renderPointSlots();
+  const inp = document.querySelector(`[data-search="${shown}"]`);
+  if(inp) inp.focus();
+});
 
 // ---------- ค้นหาสถานที่จาก Google Maps (dropdown ให้เลือก) ----------
 let _lastFix = null; // ตำแหน่ง GPS ล่าสุด ใช้ช่วยให้ผลค้นหาเรียงสถานที่ใกล้ตัวก่อน
@@ -2026,30 +2184,54 @@ document.getElementById('clearPointsBtn').addEventListener('click', ()=>{
 // เป็นแค่การเลือกว่าจะแสดงกลุ่มไหน — ข้อมูลของทั้งสองกลุ่มเก็บไว้ครบ ใส่พร้อมกันหรืออย่างใดอย่างหนึ่งก็ได้
 let travelView = 'odo';
 function formRecIfAny(){ return editingPast ? db.days[currentDate] : db.draft; } // อ่านอย่างเดียว ไม่สร้าง record ใหม่
+const TRAVEL_VIEWS = ['map','odo','taxi'];
+const TRAVEL_EL = { map:'groupMap', odo:'groupOdo', taxi:'groupTaxi' };
 function syncTravelDots(){
   const r = formRecIfAny();
-  const odo = hasOdoData(r) || !!_shownPhoto.start || !!_shownPhoto.end;
+  const odo = hasOdoReadings(r) || !!_shownPhoto.start || !!_shownPhoto.end;
+  document.getElementById('segMapHas').classList.toggle('show', routePts(r).length > 0);
   document.getElementById('segOdoHas').classList.toggle('show', odo);
   document.getElementById('segTaxiHas').classList.toggle('show', hasTaxi(r));
+  const src = r ? distSrc(r) : defaultDistSrc();
+  document.querySelectorAll('#travelSeg .src-chk').forEach(c=>{
+    const on = c.dataset.src === src;
+    c.classList.toggle('on', on);
+    c.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
 }
 function setTravelView(v, animate){
-  if(v !== 'odo' && v !== 'taxi') v = 'odo';
-  const changed = v !== travelView;
+  if(!TRAVEL_VIEWS.includes(v)) v = 'odo';
+  const from = travelView, changed = v !== from;
   travelView = v;
   const seg = document.getElementById('travelSeg');
-  seg.dataset.i = v === 'taxi' ? '1' : '0';
+  seg.dataset.i = String(TRAVEL_VIEWS.indexOf(v));
   seg.querySelectorAll('[data-travel]').forEach(b=>{
     const on = b.dataset.travel === v;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  const odoEl = document.getElementById('groupOdo'), taxiEl = document.getElementById('groupTaxi');
-  odoEl.style.display = v === 'odo' ? '' : 'none';
-  taxiEl.style.display = v === 'taxi' ? '' : 'none';
-  if(animate && changed) animateIn(v === 'taxi' ? taxiEl : odoEl, v === 'taxi' ? 18 : -18, 0);
+  TRAVEL_VIEWS.forEach(k=>{ document.getElementById(TRAVEL_EL[k]).style.display = k === v ? '' : 'none'; });
+  if(animate && changed) animateIn(document.getElementById(TRAVEL_EL[v]), TRAVEL_VIEWS.indexOf(v) > TRAVEL_VIEWS.indexOf(from) ? 18 : -18, 0);
   syncTravelDots();
 }
-document.querySelectorAll('#travelSeg [data-travel]').forEach(b=>b.addEventListener('click', ()=>setTravelView(b.dataset.travel, true)));
+// ติ๊กวงกลมหน้าชื่อ = ใช้ระยะทางนั้น (ติ๊กซ้ำ = ไม่ใช้ทั้งคู่) — วันใหม่จะเริ่มด้วยตัวเลือกล่าสุดนี้
+function setDistSrc(v){
+  const rec = curRec();
+  rec.distSrc = v;
+  db.distSrcDefault = v;
+  saveDB();
+  syncTravelDots();
+  updateStats();
+}
+document.querySelectorAll('#travelSeg [data-travel]').forEach(b=>b.addEventListener('click', e=>{
+  const chk = e.target.closest('.src-chk');
+  if(chk){
+    const s = chk.dataset.src;
+    setDistSrc(distSrc(curRec()) === s ? 'none' : s);
+    return;
+  }
+  setTravelView(b.dataset.travel, true);
+}));
 
 // ---------- Taxi / Other bills: รายการที่เพิ่มทีละแถว (ค่าเริ่มต้นแสดง 1 แถว) ----------
 const ICON_X_SM = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
@@ -2232,11 +2414,14 @@ function mergeIntoDay(ds, src){
   if(hasProject(src)) rec.project = { ...src.project };
   const existing = (rec.points||[]).filter(p=>p!=null);
   const added = (src.points||[]).filter(p=>p!=null);
-  rec.points = existing.concat(added).slice(0,5);
+  rec.points = existing.concat(added).slice(0, MAX_STOPS);
+  if(!existing.length && src.mapM != null){ rec.mapM = src.mapM; rec.mapKey = src.mapKey; }
+  // ระยะทางที่ใช้คิดเงิน = ตามที่ติ๊กไว้ล่าสุดในหน้า Home
+  rec.distSrc = distSrc(src);
   // Taxi / Other bills: ต่อท้ายรายการเดิมของวันนั้น (ใช้ object เดิม — รูปบิลที่ยังบันทึกไม่เสร็จจะตามไปด้วย)
   if(hasTaxi(src)) rec.taxi = taxiEntries(rec).concat(taxiEntries(src));
   if(hasBills(src)) rec.bills = billEntries(rec).concat(billEntries(src));
-  return existing.length + added.length > 5;
+  return existing.length + added.length > MAX_STOPS;
 }
 document.getElementById('saveTodayBtn').addEventListener('click', ()=>{
   const rec = curRec();
@@ -2270,7 +2455,7 @@ document.getElementById('saveTodayBtn').addEventListener('click', ()=>{
   document.getElementById('gpsLive').textContent = '';
   refreshMonthSelect();
   window.scrollTo({top:0, behavior:'smooth'});
-  dlg('Saved', `Entry for ${fmtDateLong(today)} saved to History.` + (overflow ? ' Only the first 5 stops were kept.' : ''));
+  dlg('Saved', `Entry for ${fmtDateLong(today)} saved to History.` + (overflow ? ` Only the first ${MAX_STOPS} stops were kept.` : ''));
 });
 
 function buildRouteUrl(pts){
@@ -2740,6 +2925,8 @@ function copyDayTo(src){
     rec.endKm = null;
     rec.endPhoto = null;
     rec.points = JSON.parse(JSON.stringify(from.points || []));
+    rec.distSrc = distSrc(from);
+    if(from.mapM != null){ rec.mapM = from.mapM; rec.mapKey = from.mapKey; } else { delete rec.mapM; delete rec.mapKey; }
     saveDB();
     renderHistory();
     refreshMonthSelect();
@@ -2759,9 +2946,6 @@ function availableMonths(){
   const months = new Set(dataDates().map(d=>d.slice(0,7)));
   months.add(todayStr().slice(0,7));
   return Array.from(months).sort().reverse();
-}
-function dayDistance(r){
-  return (r.startKm!=null && r.endKm!=null && r.endKm>=r.startKm) ? r.endKm-r.startKm : null;
 }
 // เปิด/แก้วันเก่าแล้วกลับมา History ให้แสดงเดือนของวันนั้น
 let historyMonthWanted = null;
@@ -2811,31 +2995,53 @@ function renderHistory(){
     </div>`;
   list.innerHTML = dates.map(d=>{
     const r = db.days[d];
+    const src = distSrc(r);
     const dist = dayDistance(r);
-    const distTxt = dist==null ? '—' : dist.toLocaleString(undefined,{maximumFractionDigits:1})+' km';
+    const distTxt = dist==null ? '—' : dist.toLocaleString(undefined,{maximumFractionDigits:1})+' km' + (src === 'map' ? ' (map)' : '');
     const ptsCount = (r.points||[]).filter(p=>p!=null).length;
     const taxiN = taxiEntries(r).length, billN = billEntries(r).length;
     const parts = [];
     if(r.project && r.project.number) parts.push(escHtml(r.project.number));
-    if(dist != null || hasOdoData(r) || (!taxiN && !billN)) parts.push(distTxt);
+    if(dist != null || (src !== 'none' && hasOdoData(r)) || (!taxiN && !billN && src !== 'none')) parts.push(distTxt);
     if(ptsCount) parts.push(ptsCount+(ptsCount>1?' stops':' stop'));
     if(taxiN) parts.push(`Taxi ฿${fmtBaht(taxiTotal(r))}`);
     if(billN) parts.push((billN>1 ? billN+' bills' : '1 bill') + (billsTotal(r) ? ' ฿'+fmtBaht(billsTotal(r)) : ''));
-    if(tollTotalForDay(d)) parts.push('Tolls ฿'+fmtBaht(tollTotalForDay(d)));
-    return `<div class="history-item" data-day="${d}">
-      <div class="d">${escHtml(fmtDateLong(d))}<span class="dist">${parts.join(' · ')}</span></div>
+    // ค่าทางด่วน: ปุ่ม dropdown ดูทีละรายการ กด ⓧ เพื่อไม่นับ/ไม่ไฮไลต์รายการนั้น
+    const passes = tollAllPassesForDay(d);
+    const open = passes.length && _tollOpenDays.has(d);
+    const chip = passes.length ? `<button type="button" class="toll-chip${open ? ' open' : ''}" data-toll-chip="${d}" aria-expanded="${open ? 'true' : 'false'}">Tolls ฿${fmtBaht(tollTotalForDay(d))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>` : '';
+    const tollList = open ? `<div class="toll-list${d === _tollAnimDay ? ' anim' : ''}">${passes.map(({ e, i })=>`<div class="toll-row${e.off ? ' off' : ''}">
+        <span class="tm">${escHtml(String(e.time || '').slice(0,5))}</span><span class="amt">฿${fmtBaht(e.amount)}</span>
+        ${e.off ? `<button type="button" class="toll-undo" data-toll-on="${i}" data-month="${d.slice(0,7)}">Undo</button>`
+                : `<button type="button" class="toll-x" data-toll-off="${i}" data-month="${d.slice(0,7)}" aria-label="Don’t count this toll" title="Don’t count">${ICON_X_SM}</button>`}
+      </div>`).join('')}</div>` : '';
+    return `<div class="history-item${open ? ' toll-open' : ''}" data-day="${d}">
+      <div class="d">${escHtml(fmtDateLong(d))}<span class="dist">${parts.join(' · ')}</span>${chip}</div>
       <div class="actions">
         <button class="icon-btn ico" data-copy="${d}" aria-label="Copy this day to another day" title="Copy">${ICON_COPY}</button>
         <button class="icon-btn ico" data-edit="${d}" aria-label="Edit" title="Edit">${ICON_EDIT}</button>
         <button class="icon-btn ico del" data-del="${d}" aria-label="Delete" title="Delete">${ICON_DEL}</button>
       </div>
-    </div>`;
+    </div>${tollList}`;
   }).join('');
   list.querySelectorAll('.history-item').forEach(row=>{
     row.onclick = (e)=>{
-      if(e.target.closest('[data-del]') || e.target.closest('[data-edit]') || e.target.closest('[data-copy]')) return;
+      if(e.target.closest('[data-del]') || e.target.closest('[data-edit]') || e.target.closest('[data-copy]') || e.target.closest('[data-toll-chip]')) return;
       openPastDay(row.dataset.day);
     };
+  });
+  backfillMapDistances(dates);
+  list.querySelectorAll('[data-toll-chip]').forEach(b=>b.onclick=(e)=>{
+    e.stopPropagation();
+    const d = b.dataset.tollChip;
+    if(_tollOpenDays.has(d)) _tollOpenDays.delete(d); else { _tollOpenDays.add(d); _tollAnimDay = d; }
+    renderHistory();
+    _tollAnimDay = null;
+  });
+  list.querySelectorAll('[data-toll-off],[data-toll-on]').forEach(b=>b.onclick=(e)=>{
+    e.stopPropagation();
+    const off = b.dataset.tollOff !== undefined;
+    setTollOff(b.dataset.month, parseInt(off ? b.dataset.tollOff : b.dataset.tollOn), off);
   });
   list.querySelectorAll('[data-edit]').forEach(b=>b.onclick=(e)=>{
     e.stopPropagation();
@@ -2852,6 +3058,27 @@ function renderHistory(){
       saveDB(); renderHistory(); refreshMonthSelect();
     }
   });
+}
+
+// วันที่ติ๊ก Map แต่ยังไม่มีระยะทาง (เช่น เพิ่งเปลี่ยนจุดแวะตอนออฟไลน์) — คำนวณเบื้องหลังแล้ววาดหน้า History ใหม่
+const _mapBackfillFail = new Map(); // "วัน|จุดแวะ" -> เวลาที่คำนวณไม่สำเร็จ (ลองใหม่ได้หลัง 1 นาที)
+function backfillMapDistances(dates){
+  const todo = dates.filter(d=>{
+    const r = db.days[d];
+    if(distSrc(r) !== 'map' || routePts(r).length < 2 || mapKmRaw(r) != null) return false;
+    const failed = _mapBackfillFail.get(d + '|' + routeKey(routePts(r)));
+    return !failed || Date.now() - failed > 60000;
+  });
+  if(!todo.length) return;
+  (async ()=>{
+    let changed = false;
+    for(const d of todo){
+      const r = db.days[d];
+      try{ if(await ensureMapDistance(r) != null) changed = true; }
+      catch(e){ _mapBackfillFail.set(d + '|' + routeKey(routePts(r)), Date.now()); }
+    }
+    if(changed && document.getElementById('tabHistory').style.display !== 'none') renderHistory();
+  })();
 }
 
 // ---------- export excel ----------
@@ -2888,9 +3115,26 @@ async function getPdfJs(){
 function exportName(prefix, month, ext){ const [y, m] = month.split('-'); return `${prefix}_${_MO[parseInt(m)-1]}_${y}.${ext}`; }
 function fmtBaht(n){ return Number(n).toLocaleString(undefined, {maximumFractionDigits:2}); }
 function tollMonthData(month){ return db.tolls && db.tolls[month] ? db.tolls[month] : null; }
+// รายการ "ผ่านทาง" ที่ผู้ใช้กด ⓧ ไว้ (e.off) ไม่นำไปคิดเงินและไม่ไฮไลต์
 function tollPassesForDay(ds){
   const t = tollMonthData(ds.slice(0,7));
-  return t ? t.entries.filter(e=>e.date === ds && e.type === 'pass') : [];
+  return t ? t.entries.filter(e=>e.date === ds && e.type === 'pass' && !e.off) : [];
+}
+// ทุกรายการ "ผ่านทาง" ของวันนั้น (รวมที่ไม่นับ) พร้อมตำแหน่งในไฟล์ — ใช้แสดงใน dropdown หน้า History
+function tollAllPassesForDay(ds){
+  const t = tollMonthData(ds.slice(0,7));
+  if(!t || !hasData(db.days[ds])) return [];
+  return t.entries.map((e, i)=>({ e, i })).filter(x=>x.e.date === ds && x.e.type === 'pass');
+}
+const _tollOpenDays = new Set(); // วันที่กาง dropdown ค่าทางด่วนไว้
+let _tollAnimDay = null;         // วันที่เพิ่งกด (เล่นแอนิเมชันกางครั้งเดียว ไม่กะพริบตอนกด ⓧ)
+function setTollOff(month, idx, off){
+  const t = tollMonthData(month);
+  const e = t && t.entries[idx];
+  if(!e) return;
+  if(off) e.off = true; else delete e.off;
+  saveDB();
+  renderHistory();
 }
 function tollTotalForDay(ds){
   return Math.round(tollPassesForDay(ds).reduce((s,e)=>s+e.amount, 0) * 100) / 100;
@@ -2947,7 +3191,7 @@ function deleteTollFile(month){
 function matchedTollEntries(month){
   const t = tollMonthData(month); if(!t) return [];
   const days = new Set(dataDates().filter(d=>d.startsWith(month)));
-  return t.entries.filter(e=>e.type === 'pass' && days.has(e.date));
+  return t.entries.filter(e=>e.type === 'pass' && !e.off && days.has(e.date));
 }
 function renderTollsBox(month){
   const box = document.getElementById('tollsBox');
@@ -3000,6 +3244,13 @@ document.getElementById('tollsFile').addEventListener('change', async e=>{
     const month = Object.keys(count).sort((a,b)=>count[b]-count[a])[0];
     if(tollMonthData(month) && !confirm(`Replace the tolls file already uploaded for ${fmtMonthLabel(month)}?`)) return;
     await putTollFile(month, file.name, bytes);
+    // อัปโหลดไฟล์ใหม่ทับเดือนเดิม: รายการที่เคยกด ⓧ ไว้ (วัน+เวลา+จำนวนเงินตรงกัน) ยังไม่นับเหมือนเดิม
+    const prev = tollMonthData(month);
+    if(prev){
+      const offKey = e=>`${e.date}|${e.time}|${e.amount}`;
+      const offs = new Set(prev.entries.filter(e=>e.off).map(offKey));
+      entries.forEach(e=>{ if(e.type === 'pass' && offs.has(offKey(e))) e.off = true; });
+    }
     if(!db.tolls) db.tolls = {};
     db.tolls[month] = { name:file.name, uploadedAt:Date.now(), entries };
     saveDB();
@@ -3063,6 +3314,7 @@ function renumberRow(rowXml, from, to){
                .replace(new RegExp(`(<c r="[A-Z]+)${from}(")`, 'g'), `$1${to}$2`);
 }
 async function buildExpenseXlsx(month){
+  await ensureMapDistances(month);
   const days = dataDates().filter(d=>d.startsWith(month)).sort();
   const zip = await JSZip.loadAsync(EXPENSE_TEMPLATE_B64, {base64:true});
   const path = 'xl/worksheets/sheet1.xml';
@@ -3098,7 +3350,10 @@ async function buildExpenseXlsx(month){
     const [y, m, dd] = d.split('-').map(Number);
     const dist = dayDistance(rec);
     const amount = dist == null ? '' : Math.round(dist * 1.2 * 5 * 100) / 100;
-    const odo = (rec.startKm != null || rec.endKm != null) ? `mileage ${rec.startKm ?? ''}-${rec.endKm ?? ''}` : '';
+    // ติ๊ก Odometer (รวมข้อมูลเก่าทั้งหมด) = mileage เริ่ม-จบ เหมือนเดิม · ติ๊ก Map = route xx km (ปัดขึ้นแล้ว) · ไม่ติ๊ก = ว่าง
+    const src = distSrc(rec);
+    const odo = src === 'odo' ? ((rec.startKm != null || rec.endKm != null) ? `mileage ${rec.startKm ?? ''}-${rec.endKm ?? ''}` : '')
+      : src === 'map' && dist != null ? `route ${dist} km` : '';
     let r = rows[idx];
     r = setCellXml(r, 'B'+rn, pj.number || '');
     r = setCellXml(r, 'C'+rn, pj.name || '');
@@ -3168,6 +3423,10 @@ function fmtDurationTH(sec){
 }
 function fmtKmTH(meters){
   return (meters/1000).toLocaleString(undefined,{maximumFractionDigits:1})+' km';
+}
+// ระยะทางที่เขียนบนรูปแผนที่: วันที่ติ๊ก Map ใช้ตัวเลขปัดขึ้นเดียวกับใน Excel (route.displayKm)
+function routeKmText(route){
+  return route.displayKm != null ? route.displayKm.toLocaleString() + ' km' : fmtKmTH(route.distanceM);
 }
 
 // ---------- Google Maps Static API (ถ้าผู้ใช้ตั้งค่า API key ไว้) ----------
@@ -3485,23 +3744,25 @@ function drawLeftPanel(ctx, pts, route){
   roundRectPath(ctx, 165, 105, 338, 5, 2.5); ctx.fillStyle = '#e1e3e1'; ctx.fill();
   roundRectPath(ctx, 165, 105, 338, 5, 2.5); ctx.fillStyle = '#444746'; ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1;
 
-  // รายการจุด
-  const rowH = 60; let y = 147;
-  const boxX = 170, boxW = 350, boxH = 50;
+  // รายการจุด (ไม่เกิน 6 จุดขนาดเท่าเดิม — มากกว่านั้นย่อแถวลงให้พอดีแผง)
+  const rowH = pts.length <= 6 ? 60 : Math.floor(380 / pts.length); let y = 147;
+  const k = rowH / 60, fs = Math.max(8, Math.round(18 * k));
+  const boxX = 170, boxW = 350, boxH = Math.round(50 * k);
+  if(k < 1) y = 147 - Math.round((60 - rowH) / 2);
   pts.forEach((p, i)=>{
     const isLast = i === pts.length-1 && pts.length > 1;
-    if(isLast) gIcon(ctx, 'placeOutline', 135, y, 24, '#ea4335');
-    else { ctx.beginPath(); ctx.arc(135, y, 7.5, 0, Math.PI*2); ctx.lineWidth = 2; ctx.strokeStyle = '#1f1f1f'; ctx.stroke(); }
-    if(i < pts.length-1){
+    if(isLast) gIcon(ctx, 'placeOutline', 135, y, Math.max(12, Math.round(24 * k)), '#ea4335');
+    else { ctx.beginPath(); ctx.arc(135, y, Math.max(3.5, 7.5 * k), 0, Math.PI*2); ctx.lineWidth = 2; ctx.strokeStyle = '#1f1f1f'; ctx.stroke(); }
+    if(i < pts.length-1 && rowH >= 30){
       ctx.fillStyle = '#1f1f1f';
-      [20, 30, 40].forEach(dy=>{ ctx.beginPath(); ctx.arc(135, y+dy, 1.6, 0, Math.PI*2); ctx.fill(); });
+      [20, 30, 40].forEach(dy=>{ ctx.beginPath(); ctx.arc(135, y+dy*k, 1.6, 0, Math.PI*2); ctx.fill(); });
     }
-    roundRectPath(ctx, boxX, y-boxH/2, boxW, boxH, 8);
+    roundRectPath(ctx, boxX, y-boxH/2, boxW, boxH, Math.min(8, boxH/2));
     ctx.lineWidth = 1; ctx.strokeStyle = '#747775'; ctx.stroke();
     // ข้อความยาวเกินกล่อง -> จางหายด้านขวาแบบช่องกรอกของ Google
-    ctx.save(); roundRectPath(ctx, boxX+1, y-boxH/2+1, boxW-2, boxH-2, 7); ctx.clip();
+    ctx.save(); roundRectPath(ctx, boxX+1, y-boxH/2+1, boxW-2, boxH-2, Math.min(7, boxH/2 - 1)); ctx.clip();
     const label = p.label || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
-    const tw = gText(ctx, label, boxX+10, y+1, 18, '#1f1f1f', 400);
+    const tw = gText(ctx, label, boxX+10, y+1, fs, '#1f1f1f', 400);
     if(tw > boxW - 20){
       const g = ctx.createLinearGradient(boxX+boxW-60, 0, boxX+boxW-4, 0);
       g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, '#fff');
@@ -3535,7 +3796,7 @@ function drawLeftPanel(ctx, pts, route){
   const via = route.summary ? `via ${route.summary}` : 'Driving route';
   const lines = wrapLines(ctx, via, 280, 4);
   lines.forEach((ln, k)=>gText(ctx, ln, 180, cy + k*27, 20, '#1f1f1f', 500));
-  gText(ctx, fmtKmTH(route.distanceM), 570, cy + 30, 17, '#444746', 400, 'right');
+  gText(ctx, routeKmText(route), 570, cy + 30, 17, '#444746', 400, 'right');
   cy += Math.max(2, lines.length) * 27 + 8;
   if(route.warnings && route.warnings.length){
     gIcon(ctx, 'warning', 191, cy, 20, '#b06000');
@@ -3634,7 +3895,7 @@ function drawRouteBubble(ctx, line, route, avoid){
     const f = seg[k] ? target/seg[k] : 0;
     return { x: line[k].x + (line[k+1].x-line[k].x)*f, y: line[k].y + (line[k+1].y-line[k].y)*f };
   };
-  const t1 = fmtDurationTH(route.durationS), t2 = fmtKmTH(route.distanceM);
+  const t1 = fmtDurationTH(route.durationS), t2 = routeKmText(route);
   ctx.font = `500 17px ${RIMG_FONT}`; const w1 = ctx.measureText(t1).width + 34;
   ctx.font = `400 13px ${RIMG_FONT}`; const w2 = ctx.measureText(t2).width;
   const bw = Math.max(w1, w2) + 20, bh = 46;
@@ -3674,7 +3935,8 @@ async function fetchLayersThumb(view, apiKey){
   }catch(e){ return null; }
 }
 
-async function buildRouteMapImage(pts, statusCb, dateStr){
+// opts.roundKm: วันที่ติ๊ก Map — ใส่ระยะทาง (กม. ปัดขึ้นแล้ว) ที่จะแสดงบนรูป; true = ปัดขึ้นจากเส้นทางที่คำนวณได้
+async function buildRouteMapImage(pts, statusCb, dateStr, opts){
   if(!pts.length) return null;
   const apiKey = (localStorage.getItem(GMAPS_KEY_STORAGE)||'').trim();
   if(!apiKey){
@@ -3685,6 +3947,9 @@ async function buildRouteMapImage(pts, statusCb, dateStr){
   if(pts.length>1){
     if(statusCb) statusCb('Calculating route…');
     route = await fetchGoogleDirections(pts);
+  }
+  if(route && opts && opts.roundKm != null && opts.roundKm !== false){
+    route.displayKm = typeof opts.roundKm === 'number' ? opts.roundKm : Math.ceil(route.distanceM / 1000);
   }
   const linePts = route ? route.path : [];
   const view = fitMapView(linePts.concat(pts), RIMG_MAP_W/2, RIMG_MAP_H/2);
@@ -3739,7 +4004,8 @@ document.getElementById('previewMapBtn').addEventListener('click', async ()=>{
   const orig = btn.textContent;
   btn.disabled = true; btn.textContent = 'Creating…';
   try{
-    const res = await buildRouteMapImage(pts, null, currentDate);
+    const rec = curRec();
+    const res = await buildRouteMapImage(pts, null, currentDate, distSrc(rec) === 'map' ? { roundKm: mapKmRounded(rec) ?? true } : null);
     document.getElementById('mapDlgImg').src = res.dataUrl;
     const save = document.getElementById('mapDlgSave');
     save.href = res.dataUrl; save.download = `route-${currentDate}.png`;
@@ -3757,6 +4023,7 @@ document.getElementById('mapDlgClose').onclick = () => document.getElementById('
 const PDF_PART_LIMIT = 7600000;
 // คืน [{bytes, from, to, days, oversize}] เรียงตามวัน — เดือนที่ไฟล์เล็กพอจะได้ไฟล์เดียวเหมือนเดิม
 async function buildMileagePdfParts(month, onProgress){
+  await ensureMapDistances(month, onProgress);
   const dates = dataDates().filter(d=>d.startsWith(month)).sort();
   await loadScriptOnce(PDFLIB_URL);
   const { PDFDocument } = PDFLib;
@@ -3837,7 +4104,7 @@ async function drawMileageDay(doc, d, onProgress){
     const pts = (r.points||[]).filter(p=>p!=null);
     if(pts.length){
       // ไม่ fallback เป็นแผนที่อื่น — ถ้า Google Maps ใช้งานไม่ได้ จะ throw error ออกไปทันทีและหยุดสร้างไฟล์
-      const mapResult = await buildRouteMapImage(pts, onProgress, d);
+      const mapResult = await buildRouteMapImage(pts, onProgress, d, distSrc(r) === 'map' ? { roundKm: mapKmRounded(r) ?? true } : null);
       if(mapResult && mapResult.dataUrl) y -= drawFit(page, await embed(mapResult.dataUrl), M, y, CW, y - M) + 16;
     }
 
